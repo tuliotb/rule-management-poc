@@ -35,7 +35,7 @@ cd rule-management-system  # Navigate to project directory if in parent
 - **React 19** with functional components and hooks
 - **Vite 7** as build tool and dev server
 - **Tailwind CSS v4** (uses new `@import "tailwindcss"` syntax in `src/index.css`)
-- **lucide-react** for icons (Plus, Trash2, Save, Search, Code)
+- **lucide-react** for icons (Plus, Trash2, Save, Search, Code, ChevronUp, ChevronDown)
 
 ### Tailwind CSS v4 Configuration
 
@@ -82,6 +82,11 @@ const filteredProviders = useMemo(() =>
 3. **Inline Editing**: Direct input fields for configs, orders, and enabled states
 4. **CRUD Operations**: Add/delete overrides with automatic ID generation
 5. **Save All**: Bottom-right button that logs all data to console and shows alert
+6. **Excel-like Sorting & Filtering** (Trigger Rules table only):
+   - Click column headers to sort ascending/descending with visual indicators (chevron icons)
+   - Dropdown filters below each column header showing only existing values in that column
+   - Master checkbox in header to enable/disable all rules at once
+   - Filters are populated dynamically from actual table data
 
 ### Rule Definition DSL Structure
 

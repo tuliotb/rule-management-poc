@@ -1,6 +1,34 @@
 import { useState, useMemo } from 'react';
 import { Plus, Trash2, Save, Search, Code } from 'lucide-react';
 
+const RULES_LIST = [
+  { id: 1, rule: 'AccidentRule' },
+  { id: 2, rule: 'AddPatientResponsiblePartyRule' },
+  { id: 3, rule: 'ChargeRule' },
+  { id: 4, rule: 'DropPatientResponsiblePartyRule' },
+  { id: 5, rule: 'HcpcsModifierBlankRule' },
+  { id: 6, rule: 'HcpcsModifierEtRule' },
+  { id: 7, rule: 'HcpcsModifierGyRule' },
+  { id: 8, rule: 'HcpcsModifierIiRule' },
+  { id: 9, rule: 'HcpcsModifierQlRule' },
+  { id: 10, rule: 'HcpcsModifierU8Rule' },
+  { id: 11, rule: 'MedicalNecessityRule' },
+  { id: 12, rule: 'NmMedicaidMileageRule' },
+  { id: 13, rule: 'PayorCoverageRule' },
+  { id: 14, rule: 'PlaceOfServiceAmbulanceAirOrWaterRule' },
+  { id: 15, rule: 'PlaceOfServiceEmergencyRoomHospitalRule' },
+  { id: 16, rule: 'SupplementalCodeAmRule' },
+  { id: 17, rule: 'SupplementalCodeD9Rule' },
+  { id: 18, rule: 'ZipSupplementalCode' },
+];
+
+const TRIGGERS_LIST = [
+  { id: 1, type: 'Post Approval' },
+  { id: 2, type: 'Post Creation' },
+  { id: 3, type: 'Post Eligibility Check' },
+  { id: 4, type: 'Post Track Change' },
+];
+
 function App() {
   // Initial data
   const [providers] = useState([
@@ -11,12 +39,7 @@ function App() {
     { id: 5, name: 'Provider 5' },
   ]);
 
-  const [triggers] = useState([
-    { id: 1, type: 'Post Approval' },
-    { id: 2, type: 'Post Creation' },
-    { id: 3, type: 'Post Eligibility Check' },
-    { id: 4, type: 'Post Track Change' },
-  ]);
+  const [triggers] = useState(TRIGGERS_LIST);
 
   const [ruleDefs, setRuleDefs] = useState([
     { id: 1, rule: 'AccidentRule', defaultConfig: '', dsl: '{\n  "conditions": [\n    {\n      "field": "age",\n      "operator": ">=",\n      "value": 18\n    }\n  ],\n  "actions": [\n    {\n      "type": "approve",\n      "priority": "high"\n    }\n  ]\n}' },
@@ -39,22 +62,44 @@ function App() {
     { id: 18, rule: 'ZipSupplementalCode', defaultConfig: '', dsl: '{\n  "conditions": [\n    {\n      "field": "age",\n      "operator": ">=",\n      "value": 18\n    }\n  ],\n  "actions": [\n    {\n      "type": "approve",\n      "priority": "high"\n    }\n  ]\n}' },
   ]);
 
-  const [triggerRules, setTriggerRules] = useState([
-    { id: 1, ruleId: 1, triggerId: 1, order: 10001, enabled: true },
-    { id: 2, ruleId: 2, triggerId: 1, order: 100011, enabled: true },
-    { id: 3, ruleId: 3, triggerId: 2, order: 100012, enabled: false },
-    { id: 4, ruleId: 4, triggerId: 2, order: 100013, enabled: true },
-    { id: 5, ruleId: 5, triggerId: 3, order: 10002, enabled: true },
-    { id: 6, ruleId: 6, triggerId: 4, order: 10003, enabled: false },
-  ]);
+   const generateTriggerRules = () => {
+     const rules = [];
+     let id = 1;
+     let order = 1000;
+     for (const trigger of TRIGGERS_LIST) {
+       for (const rule of RULES_LIST) {
+         rules.push({
+           id: id++,
+           ruleId: rule.id,
+           triggerId: trigger.id,
+           order: order,
+           enabled: Math.random() > 0.4,
+         });
+         order += 1;
+       }
+     }
+     return rules;
+   };
 
-  const [overrides, setOverrides] = useState([
-    { id: 1, triggerRuleId: 1, providerId: 1, enabled: true, config: '', ruleOrder: 1000 },
-    { id: 2, triggerRuleId: 2, providerId: 2, enabled: false, config: '{override:true}', ruleOrder: 2000 },
-    { id: 3, triggerRuleId: 3, providerId: 3, enabled: true, config: '', ruleOrder: 3000 },
-    { id: 4, triggerRuleId: 4, providerId: 4, enabled: true, config: '{custom:value}', ruleOrder: 4000 },
-    { id: 5, triggerRuleId: 5, providerId: 5, enabled: false, config: '', ruleOrder: 5000 },
-  ]);
+   const [triggerRules, setTriggerRules] = useState(generateTriggerRules());
+
+   const generateOverrides = () => {
+     const medicalNecessityTriggerRule = generateTriggerRules().find(
+       tr => tr.ruleId === 11 && tr.triggerId === 1
+     );
+     return [
+       {
+         id: 1,
+         triggerRuleId: medicalNecessityTriggerRule?.id || 1,
+         providerId: 1,
+         enabled: true,
+         ruleOrder: 1000,
+         ageOverride: 21,
+       },
+     ];
+   };
+
+   const [overrides, setOverrides] = useState(generateOverrides());
 
   // Search filters
   const [providerFilter, setProviderFilter] = useState('');
@@ -99,17 +144,17 @@ function App() {
     });
   };
 
-  const addOverride = () => {
-    const newId = Math.max(...overrides.map(o => o.id), 0) + 1;
-    setOverrides([...overrides, {
-      id: newId,
-      triggerRuleId: triggerRules[0]?.id || 1,
-      providerId: providers[0]?.id || 1,
-      enabled: true,
-      config: '',
-      ruleOrder: 1000
-    }]);
-  };
+   const addOverride = () => {
+     const newId = Math.max(...overrides.map(o => o.id), 0) + 1;
+     setOverrides([...overrides, {
+       id: newId,
+       triggerRuleId: triggerRules[0]?.id || 1,
+       providerId: providers[0]?.id || 1,
+       enabled: true,
+       ruleOrder: 1000,
+       ageOverride: 18,
+     }]);
+   };
 
   const deleteOverride = (id) => {
     setOverrides(overrides.filter(o => o.id !== id));
@@ -181,50 +226,53 @@ function App() {
   );
 
   return (
-    <div className="min-h-screen bg-gray-50 p-6">
+    <div className="min-h-screen bg-gray-50">
+      <div className="max-w-7xl mx-auto p-6">
       {/* Header */}
       <div className="mb-8">
         <h1 className="text-4xl font-bold text-gray-900">Rule Management System</h1>
         <p className="text-gray-600 mt-2">Proof of Concept - Business Demo</p>
       </div>
 
-      {/* Providers Table */}
-      <div className="bg-white rounded-lg shadow mb-6 p-6">
-        <div className="flex justify-between items-center mb-4">
-          <h2 className="text-2xl font-semibold text-gray-800">Providers</h2>
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={20} />
-            <input
-              type="text"
-              placeholder="Search providers..."
-              value={providerFilter}
-              onChange={(e) => setProviderFilter(e.target.value)}
-              className="pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            />
+      {/* Providers and Triggers Tables */}
+      <div className="grid grid-cols-2 gap-6 mb-6">
+        {/* Providers Table */}
+        <div className="bg-white rounded-lg shadow p-6">
+          <div className="flex justify-between items-center mb-4">
+            <h2 className="text-2xl font-semibold text-gray-800">Providers</h2>
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={20} />
+              <input
+                type="text"
+                placeholder="Search providers..."
+                value={providerFilter}
+                onChange={(e) => setProviderFilter(e.target.value)}
+                className="pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              />
+            </div>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead className="bg-gray-50">
+                <tr>
+                  <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">ID</th>
+                  <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Name</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredProviders.map((provider, index) => (
+                  <tr key={provider.id} className={index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
+                    <td className="px-6 py-4 text-sm text-gray-900">{provider.id}</td>
+                    <td className="px-6 py-4 text-sm text-gray-900">{provider.name}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead className="bg-gray-50">
-              <tr>
-                <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">ID</th>
-                <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Name</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredProviders.map((provider, index) => (
-                <tr key={provider.id} className={index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
-                  <td className="px-6 py-4 text-sm text-gray-900">{provider.id}</td>
-                  <td className="px-6 py-4 text-sm text-gray-900">{provider.name}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
 
-      {/* Triggers Table */}
-      <div className="bg-white rounded-lg shadow mb-6 p-6">
+        {/* Triggers Table */}
+        <div className="bg-white rounded-lg shadow p-6">
         <div className="flex justify-between items-center mb-4">
           <h2 className="text-2xl font-semibold text-gray-800">Triggers</h2>
           <div className="relative">
@@ -253,8 +301,9 @@ function App() {
                   <td className="px-6 py-4 text-sm text-gray-900">{trigger.type}</td>
                 </tr>
               ))}
-            </tbody>
-          </table>
+             </tbody>
+           </table>
+         </div>
         </div>
       </div>
 
@@ -273,17 +322,17 @@ function App() {
             />
           </div>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead className="bg-gray-50">
-              <tr>
-                <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">ID</th>
-                <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Rule</th>
-                <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Default Config</th>
-                <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
+        <div className="overflow-auto" style={{ maxHeight: '600px' }}>
+           <table className="w-full">
+             <thead className="bg-gray-50 sticky top-0">
+               <tr>
+                 <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">ID</th>
+                 <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Rule</th>
+                 <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Default Config</th>
+                 <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Actions</th>
+               </tr>
+             </thead>
+             <tbody>
               {filteredRuleDefs.map((rule, index) => (
                 <>
                   <tr key={rule.id} className={index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
@@ -330,34 +379,34 @@ function App() {
         </div>
       </div>
 
-      {/* Trigger Rules Table */}
-      <div className="bg-white rounded-lg shadow mb-6 p-6">
-        <div className="flex justify-between items-center mb-4">
-          <h2 className="text-2xl font-semibold text-gray-800">Trigger Rules</h2>
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={20} />
-            <input
-              type="text"
-              placeholder="Search trigger rules..."
-              value={triggerRuleFilter}
-              onChange={(e) => setTriggerRuleFilter(e.target.value)}
-              className="pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            />
-          </div>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead className="bg-gray-50">
-              <tr>
-                <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">ID</th>
-                <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Rule</th>
-                <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Trigger</th>
-                <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Order</th>
-                <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Enabled</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredTriggerRules.map((tr, index) => (
+       {/* Trigger Rules Table */}
+       <div className="bg-white rounded-lg shadow mb-6 p-6">
+         <div className="flex justify-between items-center mb-4">
+           <h2 className="text-2xl font-semibold text-gray-800">Trigger Rules</h2>
+           <div className="relative">
+             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={20} />
+             <input
+               type="text"
+               placeholder="Search trigger rules..."
+               value={triggerRuleFilter}
+               onChange={(e) => setTriggerRuleFilter(e.target.value)}
+               className="pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+             />
+           </div>
+         </div>
+         <div className="overflow-auto" style={{ maxHeight: '600px' }}>
+           <table className="w-full">
+             <thead className="bg-gray-50 sticky top-0">
+               <tr>
+                 <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">ID</th>
+                 <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Rule</th>
+                 <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Trigger</th>
+                 <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Order</th>
+                 <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Enabled</th>
+               </tr>
+             </thead>
+             <tbody>
+               {filteredTriggerRules.map((tr, index) => (
                 <tr key={tr.id} className={index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
                   <td className="px-6 py-4 text-sm text-gray-900">{tr.id}</td>
                   <td className="px-6 py-4 text-sm text-gray-900">{getRuleName(tr.ruleId)}</td>
@@ -385,46 +434,45 @@ function App() {
         </div>
       </div>
 
-      {/* Provider Trigger Rule Overrides Table */}
-      <div className="bg-white rounded-lg shadow mb-6 p-6">
-        <div className="flex justify-between items-center mb-4">
-          <h2 className="text-2xl font-semibold text-gray-800">Provider Trigger Rule Overrides</h2>
-          <div className="flex gap-4">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={20} />
-              <input
-                type="text"
-                placeholder="Search overrides..."
-                value={overrideFilter}
-                onChange={(e) => setOverrideFilter(e.target.value)}
-                className="pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              />
-            </div>
-            <button
-              onClick={addOverride}
-              className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
-            >
-              <Plus size={20} />
-              Add Override
-            </button>
-          </div>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead className="bg-gray-50">
-              <tr>
-                <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">ID</th>
-                <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Trigger Rule</th>
-                <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Provider</th>
-                <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Enabled</th>
-                <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Config</th>
-                <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Rule Order</th>
-                <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredOverrides.map((override, index) => {
-                const triggerRule = triggerRules.find(tr => tr.id === override.triggerRuleId);
+       {/* Provider Trigger Rule Overrides Table */}
+       <div className="bg-white rounded-lg shadow mb-6 p-6">
+         <div className="flex justify-between items-center mb-4">
+           <h2 className="text-2xl font-semibold text-gray-800">Provider Trigger Rule Overrides</h2>
+           <div className="flex gap-4">
+             <div className="relative">
+               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={20} />
+               <input
+                 type="text"
+                 placeholder="Search overrides..."
+                 value={overrideFilter}
+                 onChange={(e) => setOverrideFilter(e.target.value)}
+                 className="pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+               />
+             </div>
+             <button
+               onClick={addOverride}
+               className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+             >
+               <Plus size={20} />
+               Add Override
+             </button>
+           </div>
+         </div>
+         <div className="overflow-auto" style={{ maxHeight: '600px' }}>
+           <table className="w-full">
+             <thead className="bg-gray-50 sticky top-0">
+               <tr>
+                 <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">ID</th>
+                 <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Trigger Rule</th>
+                 <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Provider</th>
+                 <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Enabled</th>
+                 <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Age Override</th>
+                 <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Rule Order</th>
+                 <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Actions</th>
+               </tr>
+             </thead>
+             <tbody>
+               {filteredOverrides.map((override, index) => {
                 return (
                   <tr key={override.id} className={index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
                     <td className="px-6 py-4 text-sm text-gray-900">{override.id}</td>
@@ -453,29 +501,29 @@ function App() {
                       </select>
                     </td>
                     <td className="px-6 py-4 text-sm">
-                      <input
-                        type="checkbox"
-                        checked={override.enabled}
-                        onChange={(e) => updateOverride(override.id, 'enabled', e.target.checked)}
-                        className="w-5 h-5 text-blue-600 border-gray-300 rounded focus:ring-2 focus:ring-blue-500"
-                      />
-                    </td>
-                    <td className="px-6 py-4 text-sm">
-                      <input
-                        type="text"
-                        value={override.config}
-                        onChange={(e) => updateOverride(override.id, 'config', e.target.value)}
-                        className="w-full px-3 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                      />
-                    </td>
-                    <td className="px-6 py-4 text-sm">
-                      <input
-                        type="number"
-                        value={override.ruleOrder}
-                        onChange={(e) => updateOverride(override.id, 'ruleOrder', parseInt(e.target.value) || 0)}
-                        className="w-32 px-3 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                      />
-                    </td>
+                       <input
+                         type="checkbox"
+                         checked={override.enabled}
+                         onChange={(e) => updateOverride(override.id, 'enabled', e.target.checked)}
+                         className="w-5 h-5 text-blue-600 border-gray-300 rounded focus:ring-2 focus:ring-blue-500"
+                       />
+                     </td>
+                     <td className="px-6 py-4 text-sm">
+                       <input
+                         type="number"
+                         value={override.ageOverride}
+                         onChange={(e) => updateOverride(override.id, 'ageOverride', parseInt(e.target.value) || 0)}
+                         className="w-20 px-3 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                       />
+                     </td>
+                     <td className="px-6 py-4 text-sm">
+                       <input
+                         type="number"
+                         value={override.ruleOrder}
+                         onChange={(e) => updateOverride(override.id, 'ruleOrder', parseInt(e.target.value) || 0)}
+                         className="w-32 px-3 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                       />
+                     </td>
                     <td className="px-6 py-4 text-sm">
                       <button
                         onClick={() => deleteOverride(override.id)}
@@ -494,16 +542,17 @@ function App() {
 
       {/* Save Button */}
       <div className="flex justify-end">
-        <button
-          onClick={saveAllChanges}
-          className="flex items-center gap-2 px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors shadow-lg"
-        >
-          <Save size={20} />
-          Save All Changes
-        </button>
+         <button
+           onClick={saveAllChanges}
+           className="flex items-center gap-2 px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors shadow-lg"
+         >
+           <Save size={20} />
+           Save All Changes
+         </button>
+       </div>
       </div>
     </div>
-  );
-}
-
-export default App;
+   );
+ }
+ 
+ export default App;

@@ -24,8 +24,22 @@ npm run lint     # Run ESLint
 ```
 
 ### Project Structure
-```bash
-cd rule-management-system  # Navigate to project directory if in parent
+```
+rule-management-system/
+├── src/
+│   ├── assets/
+│   ├── App.jsx       # Main application component with all rule management logic
+│   ├── App.css
+│   ├── index.css     # Tailwind CSS imports
+│   └── main.jsx
+├── public/
+├── index.html
+├── package.json
+├── vite.config.js    # Vite config with Tailwind v4 plugin
+├── tailwind.config.js
+├── eslint.config.js
+├── CLAUDE.md
+└── README.md
 ```
 
 ## Architecture
@@ -42,7 +56,8 @@ cd rule-management-system  # Navigate to project directory if in parent
 This project uses Tailwind CSS v4 with the **new setup method**:
 - **Vite plugin**: `@tailwindcss/vite` is configured in `vite.config.js`
 - **CSS import**: Uses `@import "tailwindcss"` instead of the v3 `@tailwind` directives
-- **No tailwind.config.js**: Configuration is handled through the Vite plugin
+- **No PostCSS config needed**: The Tailwind Vite plugin handles everything (do not create `postcss.config.js`)
+- `tailwind.config.js` is present but minimal (can be empty or contain basic theme extensions)
 - All styling is done via utility classes directly in JSX
 
 ### State Management Pattern
@@ -117,9 +132,9 @@ const newId = Math.max(...overrides.map(o => o.id), 0) + 1;
 
 ## Important Notes
 
-- The project directory is nested: `rule-management-system/rule-management-system/`
 - All data resets on page reload (in-memory state only)
 - This is a POC focused on UI/UX demonstration, not production backend integration
 - The "Save All Changes" button only logs data - no actual persistence
 - Tables use alternating row colors (`index % 2 === 0` pattern)
 - Focus states use blue rings (`focus:ring-2 focus:ring-blue-500`)
+- **Do not create `postcss.config.js`** - Tailwind v4 via Vite plugin doesn't need it

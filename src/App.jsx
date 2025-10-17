@@ -117,8 +117,7 @@ function App() {
   // Expanded DSL state
    const [expandedRules, setExpandedRules] = useState(new Set());
 
-   // Trigger Rules all enabled state
-   const [allTriggerRulesEnabled, setAllTriggerRulesEnabled] = useState(null);
+
 
     // Trigger Rules sorting
     const [triggerRuleSort, setTriggerRuleSort] = useState({ column: null, direction: 'asc' });
@@ -197,7 +196,6 @@ function App() {
     const toggleAllTriggerRules = () => {
       const allEnabled = triggerRules.every(tr => tr.enabled);
       setTriggerRules(triggerRules.map(tr => ({ ...tr, enabled: !allEnabled })));
-      setAllTriggerRulesEnabled(!allEnabled);
     };
 
     const handleTriggerRuleSort = (column) => {
@@ -698,32 +696,54 @@ function App() {
                    <>
                      <tr key={override.id} className={index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
                        <td className="px-6 py-4 text-sm text-gray-900">{override.id}</td>
-                       <td className="px-6 py-4 text-sm">
-                         <select
-                           value={override.triggerRuleId}
-                           onChange={(e) => updateOverride(override.id, 'triggerRuleId', parseInt(e.target.value))}
-                           className="w-full px-3 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                         >
-                           {triggerRules.map(tr => (
-                             <option key={tr.id} value={tr.id}>
-                               {getRuleName(tr.ruleId)}
-                             </option>
-                           ))}
-                         </select>
-                       </td>
-                       <td className="px-6 py-4 text-sm">
-                         <select
-                           value={override.triggerRuleId}
-                           onChange={(e) => updateOverride(override.id, 'triggerRuleId', parseInt(e.target.value))}
-                           className="w-full px-3 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                         >
-                           {triggerRules.map(tr => (
-                             <option key={tr.id} value={tr.id}>
-                               {getTriggerName(tr.triggerId)}
-                             </option>
-                           ))}
-                         </select>
-                       </td>
+                        <td className="px-6 py-4 text-sm">
+                          <select
+                            value={(() => {
+                              const tr = triggerRules.find(t => t.id === override.triggerRuleId);
+                              return tr?.ruleId || ruleDefs[0]?.id;
+                            })()}
+                            onChange={(e) => {
+                              const ruleId = parseInt(e.target.value);
+                              const tr = triggerRules.find(t => t.id === override.triggerRuleId);
+                              const triggerId = tr?.triggerId || triggers[0]?.id;
+                              const newTriggerRule = triggerRules.find(t => t.ruleId === ruleId && t.triggerId === triggerId);
+                              if (newTriggerRule) {
+                                updateOverride(override.id, 'triggerRuleId', newTriggerRule.id);
+                              }
+                            }}
+                            className="w-full px-3 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                          >
+                            {ruleDefs.map(r => (
+                              <option key={r.id} value={r.id}>
+                                {r.rule}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+                        <td className="px-6 py-4 text-sm">
+                          <select
+                            value={(() => {
+                              const tr = triggerRules.find(t => t.id === override.triggerRuleId);
+                              return tr?.triggerId || triggers[0]?.id;
+                            })()}
+                            onChange={(e) => {
+                              const triggerId = parseInt(e.target.value);
+                              const tr = triggerRules.find(t => t.id === override.triggerRuleId);
+                              const ruleId = tr?.ruleId || ruleDefs[0]?.id;
+                              const newTriggerRule = triggerRules.find(t => t.ruleId === ruleId && t.triggerId === triggerId);
+                              if (newTriggerRule) {
+                                updateOverride(override.id, 'triggerRuleId', newTriggerRule.id);
+                              }
+                            }}
+                            className="w-full px-3 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                          >
+                            {triggers.map(t => (
+                              <option key={t.id} value={t.id}>
+                                {t.type}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
                        <td className="px-6 py-4 text-sm" style={{ minWidth: '250px' }}>
                          <select
                            value={override.providerId}

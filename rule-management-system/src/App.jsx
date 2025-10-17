@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
 import { Plus, Trash2, Save, Search, Code } from 'lucide-react';
+import './App.css';
 
 const RULES_LIST = [
   { id: 1, rule: 'AccidentRule' },
@@ -37,6 +38,11 @@ function App() {
     { id: 3, name: 'Provider 3' },
     { id: 4, name: 'Provider 4' },
     { id: 5, name: 'Provider 5' },
+    { id: 6, name: 'Provider 6' },
+    { id: 7, name: 'Provider 7' },
+    { id: 8, name: 'Provider 8' },
+    { id: 9, name: 'Provider 9' },
+    { id: 10, name: 'Provider 10' },
   ]);
 
   const [triggers] = useState(TRIGGERS_LIST);
@@ -109,7 +115,10 @@ function App() {
   const [overrideFilter, setOverrideFilter] = useState('');
 
   // Expanded DSL state
-  const [expandedRules, setExpandedRules] = useState(new Set());
+   const [expandedRules, setExpandedRules] = useState(new Set());
+
+   // Trigger Rules all enabled state
+   const [allTriggerRulesEnabled, setAllTriggerRulesEnabled] = useState(null);
 
   // Helper functions
   const getRuleName = (ruleId) => ruleDefs.find(r => r.id === ruleId)?.rule || '';
@@ -132,17 +141,23 @@ function App() {
     setTriggerRules(triggerRules.map(tr => tr.id === id ? { ...tr, enabled: value } : tr));
   };
 
-  const toggleRuleExpansion = (id) => {
-    setExpandedRules(prev => {
-      const newSet = new Set(prev);
-      if (newSet.has(id)) {
-        newSet.delete(id);
-      } else {
-        newSet.add(id);
-      }
-      return newSet;
-    });
-  };
+   const toggleRuleExpansion = (id) => {
+     setExpandedRules(prev => {
+       const newSet = new Set(prev);
+       if (newSet.has(id)) {
+         newSet.delete(id);
+       } else {
+         newSet.add(id);
+       }
+       return newSet;
+     });
+   };
+
+   const toggleAllTriggerRules = () => {
+     const allEnabled = triggerRules.every(tr => tr.enabled);
+     setTriggerRules(triggerRules.map(tr => ({ ...tr, enabled: !allEnabled })));
+     setAllTriggerRulesEnabled(!allEnabled);
+   };
 
    const addOverride = () => {
      const newId = Math.max(...overrides.map(o => o.id), 0) + 1;
@@ -251,9 +266,9 @@ function App() {
               />
             </div>
           </div>
-          <div className="overflow-x-auto">
+          <div className="overflow-auto" style={{ maxHeight: '400px' }}>
             <table className="w-full">
-              <thead className="bg-gray-50">
+              <thead className="bg-gray-50 sticky top-0">
                 <tr>
                   <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">ID</th>
                   <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Name</th>
@@ -286,16 +301,16 @@ function App() {
             />
           </div>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead className="bg-gray-50">
-              <tr>
-                <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">ID</th>
-                <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Type</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredTriggers.map((trigger, index) => (
+        <div className="overflow-auto" style={{ maxHeight: '400px' }}>
+           <table className="w-full">
+             <thead className="bg-gray-50 sticky top-0">
+               <tr>
+                 <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">ID</th>
+                 <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Type</th>
+               </tr>
+             </thead>
+             <tbody>
+               {filteredTriggers.map((trigger, index) => (
                 <tr key={trigger.id} className={index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
                   <td className="px-6 py-4 text-sm text-gray-900">{trigger.id}</td>
                   <td className="px-6 py-4 text-sm text-gray-900">{trigger.type}</td>
@@ -379,32 +394,42 @@ function App() {
         </div>
       </div>
 
-       {/* Trigger Rules Table */}
-       <div className="bg-white rounded-lg shadow mb-6 p-6">
-         <div className="flex justify-between items-center mb-4">
-           <h2 className="text-2xl font-semibold text-gray-800">Trigger Rules</h2>
-           <div className="relative">
-             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={20} />
-             <input
-               type="text"
-               placeholder="Search trigger rules..."
-               value={triggerRuleFilter}
-               onChange={(e) => setTriggerRuleFilter(e.target.value)}
-               className="pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-             />
-           </div>
-         </div>
+        {/* Trigger Rules Table */}
+        <div className="bg-white rounded-lg shadow mb-6 p-6">
+          <div className="flex justify-between items-center mb-4">
+            <h2 className="text-2xl font-semibold text-gray-800">Trigger Rules</h2>
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={20} />
+              <input
+                type="text"
+                placeholder="Search trigger rules..."
+                value={triggerRuleFilter}
+                onChange={(e) => setTriggerRuleFilter(e.target.value)}
+                className="pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              />
+            </div>
+          </div>
          <div className="overflow-auto" style={{ maxHeight: '600px' }}>
            <table className="w-full">
-             <thead className="bg-gray-50 sticky top-0">
-               <tr>
-                 <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">ID</th>
-                 <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Rule</th>
-                 <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Trigger</th>
-                 <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Order</th>
-                 <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Enabled</th>
-               </tr>
-             </thead>
+              <thead className="bg-gray-50 sticky top-0">
+                <tr>
+                  <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">ID</th>
+                  <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Rule</th>
+                  <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Trigger</th>
+                  <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Order</th>
+                   <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">
+                     <input
+                       type="checkbox"
+                       checked={triggerRules.every(tr => tr.enabled)}
+                       ref={(el) => {
+                         if (el) el.indeterminate = triggerRules.some(tr => tr.enabled) && !triggerRules.every(tr => tr.enabled);
+                       }}
+                       onChange={toggleAllTriggerRules}
+                       className="w-5 h-5 text-blue-600 border-gray-300 rounded focus:ring-2 focus:ring-blue-500 cursor-pointer"
+                     />
+                   </th>
+                </tr>
+              </thead>
              <tbody>
                {filteredTriggerRules.map((tr, index) => (
                 <tr key={tr.id} className={index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>

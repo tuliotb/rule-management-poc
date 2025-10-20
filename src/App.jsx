@@ -134,7 +134,19 @@ function App() {
      // Expanded overrides state
      const [expandedOverrides, setExpandedOverrides] = useState(new Set());
 
-
+     // Combined Rules View state
+     const [selectedProviderId, setSelectedProviderId] = useState(providers[0]?.id || 1);
+     const [showDisabledRules, setShowDisabledRules] = useState(true);
+     const [combinedRulesSort, setCombinedRulesSort] = useState({ column: 'order', direction: 'asc' });
+     const [combinedRulesColumnFilters, setCombinedRulesColumnFilters] = useState({
+       id: '',
+       rule: '',
+       trigger: '',
+       order: '',
+       enabled: null,
+       source: ''
+     });
+     const [expandedCombinedRules, setExpandedCombinedRules] = useState(new Set());
 
    // Helper functions
    const getRuleName = (ruleId) => ruleDefs.find(r => r.id === ruleId)?.rule || '';
@@ -149,6 +161,48 @@ function App() {
        else if (column === 'trigger') values.add(getTriggerName(tr.triggerId));
        else if (column === 'order') values.add(tr.order.toString());
        else if (column === 'enabled') values.add(tr.enabled.toString());
+     });
+     return Array.from(values).sort();
+   };
+
+   const getCombinedRulesForProvider = (providerId) => {
+     // Get overrides for this provider
+     const providerOverrides = overrides.filter(o => o.providerId === providerId);
+
+     // Create a map of triggerRuleId -> override for O(1) lookup
+     const overrideMap = new Map(
+       providerOverrides.map(o => [o.triggerRuleId, o])
+     );
+
+     // For each trigger rule, create a combined entry
+     return triggerRules.map(tr => {
+       const override = overrideMap.get(tr.id);
+
+       return {
+         triggerRuleId: tr.id,
+         ruleId: tr.ruleId,
+         triggerId: tr.triggerId,
+         ruleName: getRuleName(tr.ruleId),
+         triggerName: getTriggerName(tr.triggerId),
+         enabled: override ? override.enabled : tr.enabled,
+         order: override ? override.ruleOrder : tr.order,
+         defaultConfig: override ? override.defaultConfig : '',
+         isOverride: !!override,
+         overrideId: override?.id
+       };
+     });
+   };
+
+   const getCombinedRulesFilterOptions = (column) => {
+     const combinedRules = getCombinedRulesForProvider(selectedProviderId);
+     const values = new Set();
+     combinedRules.forEach(cr => {
+       if (column === 'id') values.add(cr.triggerRuleId.toString());
+       else if (column === 'rule') values.add(cr.ruleName);
+       else if (column === 'trigger') values.add(cr.triggerName);
+       else if (column === 'order') values.add(cr.order.toString());
+       else if (column === 'enabled') values.add(cr.enabled.toString());
+       else if (column === 'source') values.add(cr.isOverride ? 'Override' : 'Global');
      });
      return Array.from(values).sort();
    };
@@ -193,6 +247,18 @@ function App() {
       });
     };
 
+    const toggleCombinedRuleExpansion = (id) => {
+      setExpandedCombinedRules(prev => {
+        const newSet = new Set(prev);
+        if (newSet.has(id)) {
+          newSet.delete(id);
+        } else {
+          newSet.add(id);
+        }
+        return newSet;
+      });
+    };
+
     const toggleAllTriggerRules = () => {
       const allEnabled = triggerRules.every(tr => tr.enabled);
       setTriggerRules(triggerRules.map(tr => ({ ...tr, enabled: !allEnabled })));
@@ -225,6 +291,46 @@ function App() {
 
   const updateOverride = (id, field, value) => {
     setOverrides(overrides.map(o => o.id === id ? { ...o, [field]: value } : o));
+  };
+
+  const updateCombinedRule = (triggerRuleId, field, value, isOverride, overrideId) => {
+    if (isOverride) {
+      // Update existing override
+      if (field === 'order') {
+        updateOverride(overrideId, 'ruleOrder', value);
+      } else {
+        updateOverride(overrideId, field, value);
+      }
+    } else {
+      // Create new override for this provider
+      const newId = Math.max(...overrides.map(o => o.id), 0) + 1;
+      const triggerRule = triggerRules.find(tr => tr.id === triggerRuleId);
+      const newOverride = {
+        id: newId,
+        triggerRuleId: triggerRuleId,
+        providerId: selectedProviderId,
+        enabled: field === 'enabled' ? value : triggerRule.enabled,
+        ruleOrder: field === 'order' ? value : triggerRule.order,
+        defaultConfig: field === 'defaultConfig' ? value : '',
+      };
+      setOverrides([...overrides, newOverride]);
+    }
+  };
+
+  const toggleAllCombinedRules = () => {
+    const combinedRules = getCombinedRulesForProvider(selectedProviderId);
+    const allEnabled = combinedRules.every(cr => cr.enabled);
+
+    combinedRules.forEach(cr => {
+      updateCombinedRule(cr.triggerRuleId, 'enabled', !allEnabled, cr.isOverride, cr.overrideId);
+    });
+  };
+
+  const handleCombinedRulesSort = (column) => {
+    setCombinedRulesSort(prev => ({
+      column,
+      direction: prev.column === column && prev.direction === 'asc' ? 'desc' : 'asc'
+    }));
   };
 
   const saveAllChanges = () => {
@@ -330,9 +436,70 @@ function App() {
         ruleName.toLowerCase().includes(overrideFilter.toLowerCase()) ||
         triggerName.toLowerCase().includes(overrideFilter.toLowerCase()) ||
         providerName.toLowerCase().includes(overrideFilter.toLowerCase()) ||
-        o.config.toLowerCase().includes(overrideFilter.toLowerCase());
+        o.defaultConfig.toLowerCase().includes(overrideFilter.toLowerCase());
     }), [overrides, overrideFilter, triggerRules]
   );
+
+  const filteredCombinedRules = useMemo(() => {
+    let filtered = getCombinedRulesForProvider(selectedProviderId);
+
+    // Apply show/hide disabled rules filter
+    if (!showDisabledRules) {
+      filtered = filtered.filter(cr => cr.enabled);
+    }
+
+    // Apply column filters
+    filtered = filtered.filter(cr => {
+      const matchesIdFilter = combinedRulesColumnFilters.id === '' || cr.triggerRuleId.toString().includes(combinedRulesColumnFilters.id);
+      const matchesRuleFilter = combinedRulesColumnFilters.rule === '' || cr.ruleName.toLowerCase().includes(combinedRulesColumnFilters.rule.toLowerCase());
+      const matchesTriggerFilter = combinedRulesColumnFilters.trigger === '' || cr.triggerName.toLowerCase().includes(combinedRulesColumnFilters.trigger.toLowerCase());
+      const matchesOrderFilter = combinedRulesColumnFilters.order === '' || cr.order.toString().includes(combinedRulesColumnFilters.order);
+      const matchesEnabledFilter = combinedRulesColumnFilters.enabled === null || cr.enabled === combinedRulesColumnFilters.enabled;
+      const matchesSourceFilter = combinedRulesColumnFilters.source === '' || (cr.isOverride ? 'Override' : 'Global').toLowerCase().includes(combinedRulesColumnFilters.source.toLowerCase());
+
+      return matchesIdFilter && matchesRuleFilter && matchesTriggerFilter && matchesOrderFilter && matchesEnabledFilter && matchesSourceFilter;
+    });
+
+    // Apply sorting
+    if (combinedRulesSort.column) {
+      filtered.sort((a, b) => {
+        let aVal, bVal;
+
+        if (combinedRulesSort.column === 'id') {
+          aVal = a.triggerRuleId;
+          bVal = b.triggerRuleId;
+        } else if (combinedRulesSort.column === 'rule') {
+          aVal = a.ruleName;
+          bVal = b.ruleName;
+        } else if (combinedRulesSort.column === 'trigger') {
+          aVal = a.triggerName;
+          bVal = b.triggerName;
+        } else if (combinedRulesSort.column === 'order') {
+          aVal = a.order;
+          bVal = b.order;
+        } else if (combinedRulesSort.column === 'enabled') {
+          aVal = a.enabled;
+          bVal = b.enabled;
+        } else if (combinedRulesSort.column === 'source') {
+          aVal = a.isOverride ? 'Override' : 'Global';
+          bVal = b.isOverride ? 'Override' : 'Global';
+        }
+
+        if (typeof aVal === 'string') {
+          aVal = aVal.toLowerCase();
+          bVal = bVal.toLowerCase();
+        }
+
+        if (combinedRulesSort.direction === 'asc') {
+          return aVal > bVal ? 1 : -1;
+        } else {
+          return aVal < bVal ? 1 : -1;
+        }
+      });
+    }
+
+    return filtered;
+  }, [selectedProviderId, showDisabledRules, combinedRulesSort, combinedRulesColumnFilters, triggerRules, overrides]);
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -816,6 +983,251 @@ function App() {
                  );
                })}
              </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Combined Rules View */}
+      <div className="bg-white rounded-lg shadow mb-6 p-6">
+        <div className="mb-4">
+          <h2 className="text-2xl font-semibold text-gray-800 mb-4">Combined Rules View</h2>
+          <div className="flex justify-between items-center">
+            <div className="flex items-center gap-4">
+              <label className="text-sm font-semibold text-gray-700">Provider:</label>
+              <select
+                value={selectedProviderId}
+                onChange={(e) => setSelectedProviderId(parseInt(e.target.value))}
+                className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              >
+                {providers.map(p => (
+                  <option key={p.id} value={p.id}>{p.name}</option>
+                ))}
+              </select>
+              <div className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  id="showDisabledRules"
+                  checked={showDisabledRules}
+                  onChange={(e) => setShowDisabledRules(e.target.checked)}
+                  className="w-5 h-5 text-blue-600 border-gray-300 rounded focus:ring-2 focus:ring-blue-500"
+                />
+                <label htmlFor="showDisabledRules" className="text-sm text-gray-700">
+                  Show disabled rules
+                </label>
+              </div>
+            </div>
+            <div className="text-sm text-gray-600">
+              Viewing rules for: <span className="font-semibold">{getProviderName(selectedProviderId)}</span>
+            </div>
+          </div>
+        </div>
+        <div className="overflow-auto" style={{ maxHeight: '600px' }}>
+          <table className="w-full">
+            <thead className="bg-gray-50 sticky top-0">
+              <tr>
+                <th
+                  className="px-6 py-4 text-left text-sm font-semibold text-gray-700 cursor-pointer hover:bg-gray-100"
+                  onClick={() => handleCombinedRulesSort('id')}
+                >
+                  <div className="flex items-center gap-2">
+                    ID
+                    {combinedRulesSort.column === 'id' && (
+                      combinedRulesSort.direction === 'asc' ? <ChevronUp size={16} /> : <ChevronDown size={16} />
+                    )}
+                  </div>
+                </th>
+                <th
+                  className="px-6 py-4 text-left text-sm font-semibold text-gray-700 cursor-pointer hover:bg-gray-100"
+                  onClick={() => handleCombinedRulesSort('rule')}
+                >
+                  <div className="flex items-center gap-2">
+                    Rule
+                    {combinedRulesSort.column === 'rule' && (
+                      combinedRulesSort.direction === 'asc' ? <ChevronUp size={16} /> : <ChevronDown size={16} />
+                    )}
+                  </div>
+                </th>
+                <th
+                  className="px-6 py-4 text-left text-sm font-semibold text-gray-700 cursor-pointer hover:bg-gray-100"
+                  onClick={() => handleCombinedRulesSort('trigger')}
+                >
+                  <div className="flex items-center gap-2">
+                    Trigger
+                    {combinedRulesSort.column === 'trigger' && (
+                      combinedRulesSort.direction === 'asc' ? <ChevronUp size={16} /> : <ChevronDown size={16} />
+                    )}
+                  </div>
+                </th>
+                <th
+                  className="px-6 py-4 text-left text-sm font-semibold text-gray-700 cursor-pointer hover:bg-gray-100"
+                  onClick={() => handleCombinedRulesSort('order')}
+                >
+                  <div className="flex items-center gap-2">
+                    Order
+                    {combinedRulesSort.column === 'order' && (
+                      combinedRulesSort.direction === 'asc' ? <ChevronUp size={16} /> : <ChevronDown size={16} />
+                    )}
+                  </div>
+                </th>
+                <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">
+                  <input
+                    type="checkbox"
+                    checked={filteredCombinedRules.every(cr => cr.enabled)}
+                    ref={(el) => {
+                      if (el) el.indeterminate = filteredCombinedRules.some(cr => cr.enabled) && !filteredCombinedRules.every(cr => cr.enabled);
+                    }}
+                    onChange={toggleAllCombinedRules}
+                    className="w-5 h-5 text-blue-600 border-gray-300 rounded focus:ring-2 focus:ring-blue-500 cursor-pointer"
+                  />
+                </th>
+                <th
+                  className="px-6 py-4 text-left text-sm font-semibold text-gray-700 cursor-pointer hover:bg-gray-100"
+                  onClick={() => handleCombinedRulesSort('source')}
+                >
+                  <div className="flex items-center gap-2">
+                    Source
+                    {combinedRulesSort.column === 'source' && (
+                      combinedRulesSort.direction === 'asc' ? <ChevronUp size={16} /> : <ChevronDown size={16} />
+                    )}
+                  </div>
+                </th>
+                <th className="px-6 py-4 text-center text-sm font-semibold text-gray-700">Actions</th>
+              </tr>
+              <tr className="bg-gray-100">
+                <th className="px-6 py-2">
+                  <select
+                    value={combinedRulesColumnFilters.id}
+                    onChange={(e) => setCombinedRulesColumnFilters({ ...combinedRulesColumnFilters, id: e.target.value })}
+                    className="w-full px-2 py-1 border border-gray-300 rounded text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  >
+                    <option value="">All</option>
+                    {getCombinedRulesFilterOptions('id').map(val => (
+                      <option key={val} value={val}>{val}</option>
+                    ))}
+                  </select>
+                </th>
+                <th className="px-6 py-2">
+                  <select
+                    value={combinedRulesColumnFilters.rule}
+                    onChange={(e) => setCombinedRulesColumnFilters({ ...combinedRulesColumnFilters, rule: e.target.value })}
+                    className="w-full px-2 py-1 border border-gray-300 rounded text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  >
+                    <option value="">All</option>
+                    {getCombinedRulesFilterOptions('rule').map(val => (
+                      <option key={val} value={val}>{val}</option>
+                    ))}
+                  </select>
+                </th>
+                <th className="px-6 py-2">
+                  <select
+                    value={combinedRulesColumnFilters.trigger}
+                    onChange={(e) => setCombinedRulesColumnFilters({ ...combinedRulesColumnFilters, trigger: e.target.value })}
+                    className="w-full px-2 py-1 border border-gray-300 rounded text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  >
+                    <option value="">All</option>
+                    {getCombinedRulesFilterOptions('trigger').map(val => (
+                      <option key={val} value={val}>{val}</option>
+                    ))}
+                  </select>
+                </th>
+                <th className="px-6 py-2">
+                  <select
+                    value={combinedRulesColumnFilters.order}
+                    onChange={(e) => setCombinedRulesColumnFilters({ ...combinedRulesColumnFilters, order: e.target.value })}
+                    className="w-full px-2 py-1 border border-gray-300 rounded text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  >
+                    <option value="">All</option>
+                    {getCombinedRulesFilterOptions('order').map(val => (
+                      <option key={val} value={val}>{val}</option>
+                    ))}
+                  </select>
+                </th>
+                <th className="px-6 py-2">
+                  <select
+                    value={combinedRulesColumnFilters.enabled === null ? '' : combinedRulesColumnFilters.enabled}
+                    onChange={(e) => setCombinedRulesColumnFilters({ ...combinedRulesColumnFilters, enabled: e.target.value === '' ? null : e.target.value === 'true' })}
+                    className="w-full px-2 py-1 border border-gray-300 rounded text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  >
+                    <option value="">All</option>
+                    <option value="true">true</option>
+                    <option value="false">false</option>
+                  </select>
+                </th>
+                <th className="px-6 py-2">
+                  <select
+                    value={combinedRulesColumnFilters.source}
+                    onChange={(e) => setCombinedRulesColumnFilters({ ...combinedRulesColumnFilters, source: e.target.value })}
+                    className="w-full px-2 py-1 border border-gray-300 rounded text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  >
+                    <option value="">All</option>
+                    {getCombinedRulesFilterOptions('source').map(val => (
+                      <option key={val} value={val}>{val}</option>
+                    ))}
+                  </select>
+                </th>
+                <th className="px-6 py-2"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredCombinedRules.map((cr, index) => (
+                <>
+                  <tr key={cr.triggerRuleId} className={index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
+                    <td className="px-6 py-4 text-sm text-gray-900">{cr.triggerRuleId}</td>
+                    <td className="px-6 py-4 text-sm text-gray-900">{cr.ruleName}</td>
+                    <td className="px-6 py-4 text-sm text-gray-900">{cr.triggerName}</td>
+                    <td className="px-6 py-4 text-sm">
+                      <input
+                        type="number"
+                        value={cr.order}
+                        onChange={(e) => updateCombinedRule(cr.triggerRuleId, 'order', parseInt(e.target.value) || 0, cr.isOverride, cr.overrideId)}
+                        className="w-32 px-3 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      />
+                    </td>
+                    <td className="px-6 py-4 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={cr.enabled}
+                        onChange={(e) => updateCombinedRule(cr.triggerRuleId, 'enabled', e.target.checked, cr.isOverride, cr.overrideId)}
+                        className="w-5 h-5 text-blue-600 border-gray-300 rounded focus:ring-2 focus:ring-blue-500"
+                      />
+                    </td>
+                    <td className="px-6 py-4 text-sm">
+                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                        cr.isOverride ? 'bg-blue-100 text-blue-800' : 'bg-gray-100 text-gray-800'
+                      }`}>
+                        {cr.isOverride ? 'Override' : 'Global'}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 text-sm">
+                      <button
+                        onClick={() => toggleCombinedRuleExpansion(cr.triggerRuleId)}
+                        className={`p-2 rounded hover:bg-gray-100 transition-colors ${
+                          expandedCombinedRules.has(cr.triggerRuleId) ? 'text-blue-600' : 'text-gray-600'
+                        }`}
+                      >
+                        <Code size={20} />
+                      </button>
+                    </td>
+                  </tr>
+                  {expandedCombinedRules.has(cr.triggerRuleId) && (
+                    <tr key={`${cr.triggerRuleId}-config`} className={index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
+                      <td colSpan="7" className="px-6 py-4">
+                        <label className="block text-sm font-semibold text-gray-700 mb-2">
+                          Config for {cr.ruleName} - {cr.triggerName}
+                        </label>
+                        <textarea
+                          value={cr.defaultConfig}
+                          onChange={(e) => updateCombinedRule(cr.triggerRuleId, 'defaultConfig', e.target.value, cr.isOverride, cr.overrideId)}
+                          rows="5"
+                          className="w-full px-3 py-2 border border-gray-300 rounded font-mono text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                          placeholder="Enter configuration..."
+                        />
+                      </td>
+                    </tr>
+                  )}
+                </>
+              ))}
+            </tbody>
           </table>
         </div>
       </div>

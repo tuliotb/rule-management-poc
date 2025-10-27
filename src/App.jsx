@@ -1,6 +1,11 @@
 import { useState, useMemo } from 'react';
 import { Plus, Trash2, Save, Search, Code, ChevronUp, ChevronDown } from 'lucide-react';
 import './App.css';
+import UISelector from './components/UISelector';
+import Proposal1Workflow from './proposals/Proposal1Workflow';
+import Proposal2Kanban from './proposals/Proposal2Kanban';
+import Proposal3TreeView from './proposals/Proposal3TreeView';
+import Proposal4RuleCentric from './proposals/Proposal4RuleCentric';
 
 const RULES_LIST = [
   { id: 1, rule: 'AccidentRule' },
@@ -31,6 +36,9 @@ const TRIGGERS_LIST = [
 ];
 
 function App() {
+  // UI View Selection
+  const [currentView, setCurrentView] = useState('original');
+
   // Initial data
   const [providers] = useState([
     { id: 1, name: 'Mercy Ambulance Services' },
@@ -501,6 +509,21 @@ function App() {
     return filtered;
   }, [selectedProviderId, showDisabledRules, combinedRulesSort, combinedRulesColumnFilters, triggerRules, overrides]);
 
+  // Prepare data object for proposals
+  const dataForProposals = {
+    providers,
+    triggers,
+    ruleDefs,
+    triggerRules,
+    overrides
+  };
+
+  const handleDataUpdate = (newData) => {
+    setRuleDefs(newData.ruleDefs);
+    setTriggerRules(newData.triggerRules);
+    setOverrides(newData.overrides);
+  };
+
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="max-w-7xl mx-auto p-6">
@@ -509,6 +532,29 @@ function App() {
         <h1 className="text-4xl font-bold text-gray-900">Rule Management System</h1>
         <p className="text-gray-600 mt-2">Proof of Concept - Business Demo</p>
       </div>
+
+      {/* UI Selector */}
+      <UISelector currentView={currentView} onViewChange={setCurrentView} />
+
+      {/* Render selected view */}
+      {currentView === 'workflow' && (
+        <Proposal1Workflow data={dataForProposals} onUpdate={handleDataUpdate} />
+      )}
+
+      {currentView === 'kanban' && (
+        <Proposal2Kanban data={dataForProposals} onUpdate={handleDataUpdate} />
+      )}
+
+      {currentView === 'tree' && (
+        <Proposal3TreeView data={dataForProposals} onUpdate={handleDataUpdate} />
+      )}
+
+      {currentView === 'rulecentric' && (
+        <Proposal4RuleCentric data={dataForProposals} onUpdate={handleDataUpdate} />
+      )}
+
+      {currentView === 'original' && (
+        <>
 
       {/* Providers and Triggers Tables */}
       <div className="grid grid-cols-2 gap-6 mb-6">
@@ -1242,6 +1288,8 @@ function App() {
            Save All Changes
          </button>
        </div>
+        </>
+      )}
       </div>
     </div>
    );
